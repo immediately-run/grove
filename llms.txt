@@ -1,6 +1,6 @@
 # @immediately-run/grove — the viewer kit for directory-as-content wikis
 
-> The Grove viewer: a kit of React components, layouts and themes for building immediately.run wikis. Composable as a fork, a dispatch target, or a pinned library. (v0.2.12)
+> The Grove viewer: a kit of React components, layouts and themes for building immediately.run wikis. Composable as a fork, a dispatch target, or a pinned library. (v0.2.13)
 
 Grove is NOT a wiki engine: routing, MDX compilation, the frontmatter index, link
 spaces and heading anchors live in the sandbox + `@immediately-run/sdk`. What this
@@ -12,6 +12,12 @@ and the defaults. Three composition modes (PLATFORM_LAYERING_SPEC §1.1):
 - **M2 fork** — engine + corpus in one repo (the docs wiki shape).
 - **M3 library** — a thin shell imports this package pinned and composes it:
   see `examples/thin-shell/`, and the override contract below.
+
+To let a marker name your shell with `opensWith: { app: "github:owner/wiki-shell" }`,
+declare `"opens": [{ "app": "self", "version": "^1" }]` in the shell's
+`immediately.run` block in `package.json`. The host checks the opt-in and invokes
+`open-declared` with the directory; Grove uses the same mount and permissions path
+as `open-wiki`. Stock Grove does not opt in; use the `open-wiki` binding for it.
 
 ## Import surface (package.json exports)
 

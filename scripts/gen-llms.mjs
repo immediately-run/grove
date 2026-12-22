@@ -56,6 +56,12 @@ lines.push('- **M2 fork** — engine + corpus in one repo (the docs wiki shape).
 lines.push('- **M3 library** — a thin shell imports this package pinned and composes it:');
 lines.push('  see `examples/thin-shell/`, and the override contract below.');
 lines.push('');
+lines.push('To let a marker name your shell with `opensWith: { app: "github:owner/wiki-shell" }`,');
+lines.push('declare `"opens": [{ "app": "self", "version": "^1" }]` in the shell\'s');
+lines.push('`immediately.run` block in `package.json`. The host checks the opt-in and invokes');
+lines.push('`open-declared` with the directory; Grove uses the same mount and permissions path');
+lines.push('as `open-wiki`. Stock Grove does not opt in; use the `open-wiki` binding for it.');
+lines.push('');
 lines.push('## Import surface (package.json exports)');
 lines.push('');
 for (const [sub, target] of Object.entries(pkg.exports ?? {})) {
