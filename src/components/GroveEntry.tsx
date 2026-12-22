@@ -57,37 +57,32 @@ function renderLayers(chain: string[], useDefault: boolean, safe: boolean): Reac
   return node;
 }
 
-/** The 'chain' frame: the entry inside its layout chain, with the entry gate
- *  (critical-file scan) waiting the body until its render inputs are read. */
-function EntryFrame({ entryKey }: { entryKey: string }) {
+/** Neither frame paints until the files that decide how it renders are read. */
+function EntryFrame({ entryKey, frame }: { entryKey: string; frame: 'chain' | 'none' }) {
   const meta = useFileMetadata(entryKey) as any;
   const homeMeta = useFileMetadata(homeKey()) as any;
   const allMeta = useAllMetadata() as Record<string, Record<string, unknown>>;
-  // Interpreter mode (TRUST_MODES §5 / R3-213) — the decision lives in ONE
-  // module (lib/renderMode.ts): the chain renderer, the body renderer and the
-  // shell's `safe` field must never disagree.
-  const safe: boolean = resolveSafeRender(homeMeta, meta);
-  const chain: string[] = layoutChainForKey(entryKey, allMeta);
-  const frameNone = meta?.frame === 'none' || meta?.frame === false;
-  const useDefault = chain.length === 0 && !frameNone;
 
   // ── The entry gate (MDX_FROM_MOUNT_SPEC D8) ────────────────────────────────
-  // The files that decide how THIS entry renders — itself, home, its layouts, its
-  // `frame:` — are read ahead of the rest, and the body waits for them: an unread
-  // row reads as `render` unset, which is the executing path. The chrome around it
-  // stays mounted. The prioritize effect lives HERE now (moved with the gate) —
-  // the shell carries the stylesheets' read state (wiki-wide), 'ready' standalone.
+  // An unread row looks like `render` unset, which would take the compiled path.
+  // A bare frame still needs home and its own row, but never uses the layout chain.
   const scanGate = useContext(CorpusScanContext);
   const sheets = useContext(GroveShellContext)?.stylesheetsStatus ?? 'ready';
-  const critical = criticalKeys(entryKey, allMeta, scanGate.readFailure);
+  const critical = frame === 'none' ? [homeKey(), entryKey] : criticalKeys(entryKey, allMeta, scanGate.readFailure);
   const criticalSig = critical.join('|');
   useEffect(() => {
     scanGate.prioritize(criticalSig.split('|'));
   }, [scanGate, criticalSig]);
   const pending = entryPending(critical, scanGate.isSettled, sheets);
   const failure = criticalFailure(critical, scanGate.readFailure);
+  if (failure) return <BootMessage>{failure}</BootMessage>;
+  if (pending) return <BootMessage />;
+  if (frame === 'none') return <EntryBody entryKey={entryKey} />;
 
-  return <>{failure ? <BootMessage>{failure}</BootMessage> : pending ? <BootMessage /> : renderLayers(chain, useDefault, safe)}</>;
+  const chain = layoutChainForKey(entryKey, allMeta);
+  const frameNone = meta?.frame === 'none' || meta?.frame === false;
+  const useDefault = chain.length === 0 && !frameNone;
+  return <>{renderLayers(chain, useDefault, resolveSafeRender(homeMeta, meta))}</>;
 }
 
 export default function GroveEntry({
@@ -102,7 +97,7 @@ export default function GroveEntry({
 }) {
   return (
     <EntryContext.Provider value={{ entryKey }}>
-      {frame === 'none' ? <EntryBody entryKey={entryKey} /> : <EntryFrame entryKey={entryKey} />}
+      <EntryFrame entryKey={entryKey} frame={frame} />
     </EntryContext.Provider>
   );
 }

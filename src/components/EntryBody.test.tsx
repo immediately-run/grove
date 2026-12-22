@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { TinkerableContext } from '@immediately-run/sdk/TinkerableContext';
+import type { CorpusScanGate } from '../lib/corpusScan';
 
 const { readFile } = vi.hoisted(() => ({ readFile: vi.fn() }));
 vi.mock('fs', () => ({ default: { promises: { readFile: (...a: unknown[]) => readFile(...a) } } }));
@@ -26,6 +27,7 @@ vi.mock('@immediately-run/sdk', async (importActual) => ({
 
 const { default: GroveEntry } = await import('./GroveEntry');
 const { GroveShellContext } = await import('../lib/shell');
+const { CorpusScanContext } = await import('../lib/corpusScanContext');
 const { keyToInclude } = await import('../lib/content');
 
 const ROUTED = '/app/content/wiki/routed.mdx';
@@ -71,21 +73,28 @@ afterEach(async () => {
 
 async function render(
   entryKey: string,
-  { rows = {}, shell = {} }: { rows?: Record<string, object>; shell?: Partial<typeof SHELL> } = {},
+  { rows = {}, shell = {}, unread, scan }: {
+    rows?: Record<string, object>;
+    shell?: Partial<typeof SHELL>;
+    unread?: string;
+    scan?: CorpusScanGate;
+  } = {},
 ) {
-  const filesMetadata = {
+  const filesMetadata: Record<string, object> = {
     [HOME]: { title: 'Home' },
     [ROUTED]: { title: 'Routed.' },
     [EMBEDDED]: { title: 'Embedded.' },
     ...rows,
   };
+  if (unread) delete filesMetadata[unread];
+  const entry = <GroveEntry entryKey={entryKey} frame="none" />;
   await act(async () => {
     root.render(
       <TinkerableContext.Provider
         value={{ outerHref: 'https://immediately.run/x', navigationState: { sandboxPath: ROUTED, hash: '', search: '' }, routingSpec: { routes: [] }, filesMetadata } as never}
       >
         <GroveShellContext.Provider value={{ ...SHELL, ...shell } as never}>
-          <GroveEntry entryKey={entryKey} frame="none" />
+          {scan ? <CorpusScanContext.Provider value={scan}>{entry}</CorpusScanContext.Provider> : entry}
         </GroveShellContext.Provider>
       </TinkerableContext.Provider>,
     );
@@ -97,6 +106,38 @@ const compiled = () => container.querySelector('[data-compiled]')?.getAttribute(
 const body = () => container.querySelector('[data-entry]');
 
 describe('an entry embedded under a compiled routed page (R3-1353)', () => {
+  it.each([EMBEDDED, HOME])('waits for %s before mounting its safe body', async (unread) => {
+    const settled = new Set([HOME, ROUTED, EMBEDDED].filter((key) => key !== unread));
+    const scan = {
+      isSettled: (key: string) => settled.has(key),
+      prioritize: vi.fn(),
+      readFailure: () => null,
+    };
+    await render(EMBEDDED, { unread, scan });
+    expect(compiled()).toBeNull();
+    expect(body()).toBeNull();
+    expect(container.querySelector('.grove-boot')?.textContent).toBe('Opening…');
+    expect(scan.prioritize).toHaveBeenCalledWith([HOME, EMBEDDED]);
+
+    settled.add(unread);
+    await render(EMBEDDED, { rows: { [unread]: { render: 'safe' } }, scan });
+    expect(container.querySelector('.grove-boot')).toBeNull();
+    expect(compiled()).toBeNull();
+    expect(body()?.textContent).toContain('embedded.mdx');
+  });
+
+  it.each([EMBEDDED, HOME])('fails closed when %s cannot be read', async (unread) => {
+    const scan = {
+      isSettled: () => true,
+      prioritize: vi.fn(),
+      readFailure: (key: string) => key === unread ? 'EIO' : null,
+    };
+    await render(EMBEDDED, { unread, scan });
+    expect(compiled()).toBeNull();
+    expect(body()).toBeNull();
+    expect(container.querySelector('.grove-boot')?.textContent).toBe(`Could not read ${unread} (EIO). Reload to try again.`);
+  });
+
   it('that says render: safe is rendered as data, and nothing compiles it', async () => {
     await render(EMBEDDED, { rows: { [EMBEDDED]: { title: 'Embedded.', render: 'safe' } } });
     expect(compiled()).toBeNull();
@@ -120,6 +161,12 @@ describe('an entry embedded under a compiled routed page (R3-1353)', () => {
     await render(EMBEDDED, { rows: { [EMBEDDED]: { title: 'Embedded.', layout: 'full' } } });
     expect(container.querySelector('article')?.getAttribute('data-layout')).toBe('full');
     expect(container.querySelector('.grove-meta')?.textContent).toContain('1 min read');
+  });
+
+  it('shows its own doc rails even when the routed shell hides them', async () => {
+    await render(EMBEDDED, { shell: { showRails: false, vw: 'mobile' } });
+    expect(container.querySelector('.grove-toc__disclosure summary')?.textContent).toBe('On this page');
+    expect(container.querySelector('.grove-backlinks')).not.toBeNull();
   });
 
   it('still takes writability from the shell, and offers no Print', async () => {
