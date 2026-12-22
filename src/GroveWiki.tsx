@@ -25,7 +25,7 @@ import { queryPaths, queryRecords, readingTime, stripFrontmatter } from './lib/w
 import { navQuery, plainLabel } from './lib/queries';
 import type { NavRecord } from './lib/queries';
 import { layoutChainForKey, resolveNavMode, resolvePageLayout } from './lib/layout';
-import { resolveSafeRender } from './lib/renderMode';
+import { frontmatterNotices, resolveSafeRender } from './lib/renderMode';
 import { displayText } from './lib/displayText';
 import { resolveSiteLogo } from './lib/siteLogo';
 import { folderIndexKey } from './lib/directory';
@@ -227,6 +227,8 @@ export default function GroveWiki({
   // must NOT execute: on the compiled path that page doesn't just look wrong, it runs
   // (R3-252). A document that is only correct as data says so itself.
   const safe: boolean = resolveSafeRender(homeMeta, meta);
+  // Safe because a frontmatter block could not be read, rather than by declaration: say so.
+  const notices = frontmatterNotices({ homeKey: homeKey(), homeMeta, entryKey, entryMeta: meta });
   const showRails = layout === 'doc' && !meta?.view;
 
 
@@ -425,6 +427,17 @@ export default function GroveWiki({
             traversal so the two do not fight. */}
         <ScrollRestoration scroller={scrollRef} />
         <div className="device__scroll" ref={scrollRef}>
+          {notices.map((n) => {
+            const where = [toBundlePath(n.key, bundleRoot), n.line === null ? null : `line ${n.line}`];
+            return (
+              <div className="grove-decl-error" role="status" key={n.key}>
+                <strong>Code on this {n.scope} is turned off.</strong>
+                <ul>
+                  <li>{`${where.filter((part) => part !== null).join(', ')}: ${n.message}`}</li>
+                </ul>
+              </div>
+            );
+          })}
           {sheetErrors.length > 0 ? (
             <div className="grove-decl-error" role="status">
               <strong>A stylesheet this corpus declares could not be applied.</strong>
