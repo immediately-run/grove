@@ -5,9 +5,12 @@
 // whatever it governs (R3-1350), which moves in the same, safe direction only.
 import { describe, it, expect } from 'vitest';
 
-import { FRONTMATTER_REJECTED, resolveSafeRender } from './renderMode';
+import { FRONTMATTER_REJECTED_KEY, rejectedRow } from '@immediately-run/mdx-plugins/frontmatter';
+import { resolveSafeRender } from './renderMode';
 
-const rejected = { [FRONTMATTER_REJECTED]: { kind: 'yaml', message: 'x', line: 2 } };
+// The row both index writers produce, from the function both call: `corpusScan` under
+// dispatch and the host's metadata scan for a fork (R3-1352).
+const rejected = rejectedRow({ kind: 'yaml', message: 'x', line: 2 });
 
 describe('resolveSafeRender — safe only ever wins', () => {
   it('a safe wiki stays safe whatever the entry says', () => {
@@ -34,6 +37,18 @@ describe('resolveSafeRender — safe only ever wins', () => {
     expect(resolveSafeRender({ title: 'Home' }, rejected)).toBe(true);
   });
 
+  it('a host row, built from the error the transpiler throws, makes a forked wiki safe', () => {
+    // The host passes the transpiler's `FrontmatterParseError`: an Error carrying the parser's
+    // fields. The row arrives over a message channel, so it is read back through JSON here.
+    const thrown = Object.assign(new Error('frontmatter: x'), { kind: 'yaml' as const, line: undefined });
+    const hostRow = JSON.parse(JSON.stringify(rejectedRow(thrown))) as Record<string, unknown>;
+    expect(resolveSafeRender(hostRow, null)).toBe(true);
+    expect(resolveSafeRender(hostRow, { title: 'Page' })).toBe(true);
+    expect(resolveSafeRender({ title: 'Home' }, hostRow)).toBe(true);
+    // No row at all is an entry without frontmatter, not a rejection.
+    expect(resolveSafeRender(null, null)).toBe(false);
+  });
+
   it('a rejected ENTRY governs only itself: it never makes the wiki, or another entry, safe', () => {
     // The rejected block reaches the resolver only as `entry` when it is the entry being
     // rendered; rendering another entry passes that entry's own frontmatter, and the home
@@ -45,6 +60,6 @@ describe('resolveSafeRender — safe only ever wins', () => {
     const safe = Object.fromEntries(Object.entries(pages).map(([k, fm]) => [k, resolveSafeRender(home, fm)]));
     expect(safe).toEqual({ a: true, b: false, c: false });
     // And the home stays as it was: resolving `a` did not mark it.
-    expect(FRONTMATTER_REJECTED in home).toBe(false);
+    expect(FRONTMATTER_REJECTED_KEY in home).toBe(false);
   });
 });

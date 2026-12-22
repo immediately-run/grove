@@ -27,9 +27,9 @@
 import type { Frontmatter } from './frontmatter';
 import { parseFrontmatter } from './frontmatter';
 import { BUNDLE_MARKER } from './content';
+import { rejectedRow } from '@immediately-run/mdx-plugins/frontmatter';
 import { collectHeadings } from '@immediately-run/sdk';
 import { nestedBundleOf } from './nestedBundles';
-import { FRONTMATTER_REJECTED } from './renderMode';
 
 /** The metadata map shape the SDK hooks read (`FilesMetadata`). */
 export type CorpusMetadata = Record<string, Frontmatter>;
@@ -123,9 +123,7 @@ function rowFor(raw: string): Frontmatter {
   const parsed = parseFrontmatter(raw);
   // A rejected block has no keys; the row says so instead of reading as "no frontmatter",
   // so the render-mode decision fails closed (renderMode.ts, R3-1350 review 1-A-1).
-  const row: Frontmatter = parsed.error
-    ? { [FRONTMATTER_REJECTED]: { kind: parsed.error.kind, message: parsed.error.message, line: parsed.error.line ?? null } }
-    : parsed.data;
+  const row: Frontmatter = parsed.error ? rejectedRow(parsed.error) : parsed.data;
   const headings = collectHeadings(parsed.body);
   if (headings.length && !Object.prototype.hasOwnProperty.call(row, 'headings')) {
     return { ...row, headings } as Frontmatter & { headings?: unknown };
