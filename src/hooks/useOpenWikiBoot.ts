@@ -1,11 +1,11 @@
-// Boot resolution for the `open-wiki` provider (R3-169).
+// Boot resolution for Grove's corpus dispatch.
 //
 // Grove has two packagings and this is where they diverge, ONCE, before anything reads
 // the corpus:
 //
 //   • FORK      — engine and corpus in one repo. No task input ever arrives; the content
 //                 root stays `/app/content/` and this hook is a no-op.
-//   • DISPATCH  — a caller invoked `open-wiki` with a directory delegation. The host
+//   • DISPATCH  — a caller invoked a corpus task with a directory delegation. The host
 //                 mounts the corpus at a task-scoped chroot and we re-point the content
 //                 root at it before the first entry renders.
 //

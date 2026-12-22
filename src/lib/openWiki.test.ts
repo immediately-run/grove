@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { resolveOpenWiki, OPEN_WIKI_TASK, CONTENT_MOUNT_TYPE } from './openWiki';
+import { resolveOpenWiki, OPEN_WIKI_TASK, OPEN_DECLARED_TASK, CONTENT_MOUNT_TYPE } from './openWiki';
 import {
   getContentRoot,
   getCorpusMountId,
@@ -20,14 +20,14 @@ afterEach(resetContentRoot);
 describe('resolveOpenWiki — the delegated corpus', () => {
   it('resolves the dir param mounted at the host-minted chroot', () => {
     const r = resolveOpenWiki({ task: OPEN_WIKI_TASK, params: {} }, [mount('/app'), mount('/task/t1/dir')]);
-    expect(r).toEqual({ ok: true, root: '/task/t1/dir', readOnly: false, via: 'task', mountId: '/task/t1/dir' });
+    expect(r).toEqual({ ok: true, root: '/task/t1/dir', readOnly: false, via: 'task', mountId: '/task/t1/dir', task: OPEN_WIKI_TASK });
   });
 
-  it('reports a read-only delegation without refusing it', () => {
-    // Sharing a corpus read-only is legitimate — the reader still reads. Only the WRITE
-    // affordances may consult this; refusing the whole open would break the ordinary case.
-    const r = resolveOpenWiki({ task: OPEN_WIKI_TASK, params: {} }, [mount('/task/t1/dir', { mode: 'ro' })]);
-    expect(r).toEqual({ ok: true, root: '/task/t1/dir', readOnly: true, via: 'task', mountId: '/task/t1/dir' });
+  it.each([OPEN_WIKI_TASK, OPEN_DECLARED_TASK])('resolves %s to the delegated read-only corpus and records the task', (task) => {
+    const dir = '/task/t1/dir';
+    const mounts = [mount('/app'), mount('/mnt/other'), mount(dir, { type: 'chroot', mode: 'ro', id: 'corpus-id' })];
+    expect(resolveOpenWiki({ task, params: { dir } }, mounts))
+      .toEqual({ ok: true, root: dir, readOnly: true, via: 'task', mountId: 'corpus-id', task });
   });
 
   it('is not a callee when there is no task input — the ordinary fork boot', () => {
@@ -55,7 +55,7 @@ describe('resolveOpenWiki — the delegated corpus', () => {
     // The host owns the `/task/<slot>/<param>` grammar; if it ever renames the segment,
     // suffix-matching alone would cancel a task the user really asked for.
     const r = resolveOpenWiki({ task: OPEN_WIKI_TASK, params: {} }, [mount('/app'), mount('/mnt/abc123')]);
-    expect(r).toEqual({ ok: true, root: '/mnt/abc123', readOnly: false, via: 'task', mountId: '/mnt/abc123' });
+    expect(r).toEqual({ ok: true, root: '/mnt/abc123', readOnly: false, via: 'task', mountId: '/mnt/abc123', task: OPEN_WIKI_TASK });
   });
 
   it('does not guess between two foreign mounts', () => {

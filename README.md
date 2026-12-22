@@ -13,6 +13,14 @@ server, no build step at runtime. It ships three ways:
    dependency: compose `src/lib.ts`'s helpers and the component vocabulary into
    your own viewer.
 
+A shell built on Grove can also be the viewer named by an app marker such as
+`opensWith: { app: "github:owner/wiki-shell" }`. To opt in, add
+`"opens": [{ "app": "self", "version": "^1" }]` to the shell's `immediately.run`
+block in `package.json`. The host checks the opt-in and invokes `open-declared`
+with the delegated directory. Grove reads that mount just as it does for
+`open-wiki`, without changing its permissions. Stock Grove does not opt in;
+use the `open-wiki` binding to dispatch to it.
+
 The composition surface — every component, its tier and overridability, the
 frontmatter keys the engine reads — is declared in
 [`viewer.manifest.json`](./viewer.manifest.json) and summarized in [`llms.txt`](./llms.txt).

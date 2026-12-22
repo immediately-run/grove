@@ -1,4 +1,4 @@
-// The `open-wiki` provider (R3-169) — Grove as a task callee.
+// Grove as a corpus task callee (R3-169, R3-1294).
 //
 // A caller that finds `opensWith: { task: 'open-wiki' }` on a directory it can read
 // invokes the contract with `dir: capDir(...)`. The host attenuates that against the
@@ -6,16 +6,23 @@
 // below is downstream of authority we never asked for and cannot widen: the mount IS the
 // grant (`docs/specs/REPO_CONTENT_DISPATCH_SPEC.mdx` §1/§4, UI_AS_APPS_SPEC §5.7).
 //
-// The marker named the CONTRACT, not this app — the host's binding table chose Grove and
-// a user can rebind it to their own fork. Nothing here may assume it is the only viewer.
+// For a task-named marker the host's binding table chooses the viewer. For an app-named
+// marker the host checks the named shell's opt-in and invokes the app opener contract.
 
 import type { SandboxMount } from '@immediately-run/sdk/mounts';
 import type { TaskInput } from '@immediately-run/sdk/tasks';
-import type { DispatchKind } from './contentRoot';
 
-/** The contract this module provides, and the param carrying the corpus. */
+/** The contracts this module handles, and their shared directory parameter. */
 export const OPEN_WIKI_TASK = 'open-wiki';
+export const OPEN_DECLARED_TASK = 'open-declared';
 export const DIR_PARAM = 'dir';
+
+const CORPUS_TASKS = [OPEN_WIKI_TASK, OPEN_DECLARED_TASK] as const;
+type CorpusTask = (typeof CORPUS_TASKS)[number];
+
+function isCorpusTask(task: string): task is CorpusTask {
+  return (CORPUS_TASKS as readonly string[]).includes(task);
+}
 
 /** The mount `type` the host stamps on a corpus it dispatched by REPO LOAD (R3-172).
  *
@@ -26,16 +33,18 @@ export const DIR_PARAM = 'dir';
 export const CONTENT_MOUNT_TYPE = 'content';
 
 export type OpenWikiResolution =
-  | {
+  | ({
       ok: true;
       root: string;
       readOnly: boolean;
-      via: DispatchKind;
       /** The corpus mount's id — what an onward delegation names (R3-266). Falls back to
        *  the mount PATH, which is exactly what the host publishes as the id for a task
        *  chroot (`mintDelegations` uses the mount point as the descriptor id). */
       mountId: string;
-    }
+    } & (
+      | { via: 'task'; task: CorpusTask }
+      | { via: 'repo-load'; task?: never }
+    ))
   | { ok: false; reason: 'not-a-callee' | 'wrong-task' | 'no-mount' };
 
 /**
@@ -73,7 +82,7 @@ export function resolveOpenWiki(
   }
 
   if (!input) return { ok: false, reason: 'not-a-callee' };
-  if (input.task !== OPEN_WIKI_TASK) return { ok: false, reason: 'wrong-task' };
+  if (!isCorpusTask(input.task)) return { ok: false, reason: 'wrong-task' };
 
   const foreign = mounts.filter((m) => m.path !== appMountPath && !m.path.startsWith(`${appMountPath}/`));
   const byParam = foreign.filter((m) => m.path === `/${DIR_PARAM}` || m.path.endsWith(`/${DIR_PARAM}`));
@@ -83,7 +92,7 @@ export function resolveOpenWiki(
   // `mode` is absent on the primary repo mount and rw by default elsewhere. A read-only
   // delegation is a legitimate way to share a corpus — the reader still reads — so it
   // resolves normally and only the WRITE affordances consult this flag.
-  return { ok: true, root: hit.path, readOnly: hit.mode === 'ro', via: 'task', mountId: hit.id ?? hit.path };
+  return { ok: true, root: hit.path, readOnly: hit.mode === 'ro', via: 'task', mountId: hit.id ?? hit.path, task: input.task };
 }
 
 /** The message a failed resolution should show, in the reader's terms rather than the
