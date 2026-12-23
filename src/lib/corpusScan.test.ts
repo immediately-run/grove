@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, onTestFinished } from 'vitest';
 import { createCorpusScan, scanCorpus, listCorpusFiles, type ScanFs } from './corpusScan';
 import { parseFrontmatter } from './frontmatter';
-import { FRONTMATTER_REJECTED, resolveSafeRender } from './renderMode';
+import { FRONTMATTER_REJECTED_KEY } from '@immediately-run/mdx-plugins/frontmatter';
+import { resolveSafeRender } from './renderMode';
 import { countTags } from './tagCloud';
 import { rowLabel } from './directory';
 import { navQuery, plainLabel, searchQuery, sidebarQuery, toSearchEntries } from './queries';
@@ -249,7 +250,7 @@ describe('scanCorpus — typed and rejected frontmatter (R3-1350)', () => {
     });
     const meta = await scanCorpus('/mnt/c', fs);
     const home = meta['/mnt/c/home.mdx'] as Record<string, unknown>;
-    expect(home[FRONTMATTER_REJECTED]).toMatchObject({ kind: 'yaml', line: 3 });
+    expect(home[FRONTMATTER_REJECTED_KEY]).toMatchObject({ kind: 'yaml', line: 3 });
     expect(home.render).toBeUndefined();
     // Home rejected → every entry renders safely; a clean home + a rejected entry → that entry.
     expect(resolveSafeRender(home, meta['/mnt/c/page.mdx'] as Record<string, unknown>)).toBe(true);
