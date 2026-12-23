@@ -6,8 +6,8 @@
 // page) renders the same thing the stock page does — there is one entry renderer.
 //
 // Reads the shell context NON-throwing (the stock page provides it; a bare
-// library-mode composition does not) and derives anything missing from the
-// entryKey itself — one derivation, two possible readers.
+// library-mode composition does not). The shell's per-entry values are used only
+// for the entry the shell computed them for; any other entry derives its own.
 import { useEffect, useState } from 'react';
 import { useContext } from 'react';
 import { Include, useFileMetadata } from '@immediately-run/sdk';
@@ -55,15 +55,19 @@ export default function EntryBody({ entryKey }: { entryKey: string }) {
   const sh = useContext(GroveShellContext);
   const meta = useFileMetadata(entryKey) as any;
   const homeMeta = useFileMetadata(homeKey()) as any;
-  // The shell's values win when present (the stock page derives them once);
-  // standalone, the same expressions run here.
-  const includePath = sh?.includePath ?? keyToInclude(entryKey);
-  const layout = sh?.layout ?? resolvePageLayout(meta);
-  const showRails = sh?.showRails ?? (layout === 'doc' && !meta?.view);
-  const safe = sh?.safe ?? resolveSafeRender(homeMeta, meta);
+  // The shell derives its per-entry values for the ROUTED entry only. An entry a shell
+  // embeds beside it (`<GroveEntry frame="none">`) derives its own, as it does standalone:
+  // taking the shell's would drop its `render: safe` and include the routed entry's body.
+  const own = sh?.entryKey === entryKey ? sh : null;
+  const includePath = own?.includePath ?? keyToInclude(entryKey);
+  const layout = own?.layout ?? resolvePageLayout(meta);
+  const showRails = own?.showRails ?? (layout === 'doc' && !meta?.view);
+  // The shell can only move the entry toward safe, never back to compiled.
+  const safe = own?.safe || resolveSafeRender(homeMeta, meta);
+  const localMins = useReadingTimeMins(entryKey, !own); // the shell computes the routed entry's
+  const mins = own?.mins ?? localMins;
+  // Wiki-wide, so the shell's for every entry on the page.
   const vw = sh?.vw ?? 'desktop';
-  const localMins = useReadingTimeMins(entryKey, !sh); // the shell computes it on the stock page
-  const mins = sh?.mins ?? localMins;
 
   return (
     <article className="grove-page" data-layout={layout}>
@@ -74,7 +78,7 @@ export default function EntryBody({ entryKey }: { entryKey: string }) {
             writable={sh.writable}
             mins={mins}
             affordance={{ busy: sh.editBusy, refused: sh.editRefused, openEditor: sh.openEditor, hint: sh.editHint }}
-            printable={sh.entryKey === entryKey}
+            printable={own !== null}
           />
         ) : (
           // Standalone (library mode): the header's affordance derives itself —
