@@ -5,7 +5,8 @@
 // whatever it governs (R3-1350), which moves in the same, safe direction only.
 import { describe, it, expect } from 'vitest';
 
-import { FRONTMATTER_REJECTED, resolveSafeRender } from './renderMode';
+import { scanCorpus, type ScanFs } from './corpusScan';
+import { FRONTMATTER_REJECTED, frontmatterNotices, resolveSafeRender } from './renderMode';
 
 const rejected = { [FRONTMATTER_REJECTED]: { kind: 'yaml', message: 'x', line: 2 } };
 
@@ -46,5 +47,53 @@ describe('resolveSafeRender — safe only ever wins', () => {
     expect(safe).toEqual({ a: true, b: false, c: false });
     // And the home stays as it was: resolving `a` did not mark it.
     expect(FRONTMATTER_REJECTED in home).toBe(false);
+  });
+});
+
+describe('frontmatterNotices — why code is off when nobody asked for it (R3-1445)', () => {
+  const HOME = '/c/home.mdx';
+  const PAGE = '/c/page.mdx';
+  const notices = (homeMeta: Record<string, unknown> | null, entryMeta: Record<string, unknown> | null, entryKey = PAGE) =>
+    frontmatterNotices({ homeKey: HOME, homeMeta, entryKey, entryMeta });
+  const wiki = { scope: 'wiki', key: HOME, line: 2, message: 'x' };
+  const page = { scope: 'page', key: PAGE, line: 2, message: 'x' };
+
+  it('names the block that was rejected, the home entry first', () => {
+    expect(notices(rejected, { title: 'Fine' })).toEqual([wiki]);
+    expect(notices({ title: 'Home' }, rejected)).toEqual([page]);
+    expect(notices(rejected, rejected)).toEqual([wiki, page]);
+  });
+
+  it('gives one notice, for the wiki, when the home entry is the one being read', () => {
+    expect(notices(rejected, rejected, HOME)).toEqual([wiki]);
+  });
+
+  it('says nothing about a block that parsed, a declared `render: safe` included', () => {
+    expect(notices({ render: 'safe' }, { render: 'safe' })).toEqual([]);
+    expect(notices(null, null)).toEqual([]);
+  });
+
+  it('keeps an unknown line as null', () => {
+    const unplaced = { [FRONTMATTER_REJECTED]: { kind: 'yaml', message: 'x', line: null } };
+    expect(notices(unplaced, null)).toEqual([{ ...wiki, line: null }]);
+  });
+
+  it('still says something when the marker is not the expected object', () => {
+    for (const marker of [true, 'broken', [], { message: 7, line: '4' }, { message: '' }]) {
+      expect(notices({ [FRONTMATTER_REJECTED]: marker }, null)).toEqual([
+        { scope: 'wiki', key: HOME, line: null, message: 'The frontmatter could not be read.' },
+      ]);
+    }
+  });
+
+  it('reads the row the corpus scan publishes for an unquoted `: `', async () => {
+    const fs: ScanFs = {
+      readdir: async () => [{ name: 'home.mdx', isDirectory: () => false }],
+      readFile: async () => '---\ntitle: Home\nsite: Fixture\ndescription: a: b\n---\n\nBody.\n',
+    };
+    const metadata = await scanCorpus('/c', fs);
+    expect(notices(metadata[HOME] as Record<string, unknown>, null)).toEqual([
+      { scope: 'wiki', key: HOME, line: 4, message: 'Nested mappings are not allowed in compact mappings' },
+    ]);
   });
 });

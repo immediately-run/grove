@@ -4,7 +4,8 @@
 //     not rendered — and those files are asked for first;
 //   • once they are read, the entry renders in the same mounted shell;
 //   • the stylesheets home declares hold the body until they are read, then apply;
-//   • a declaration that names no entry is shown to the reader.
+//   • a declaration that names no entry is shown to the reader;
+//   • a frontmatter block that could not be read is named, because it turned code off.
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -214,5 +215,51 @@ describe('declared stylesheets — the deadline', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('a rejected frontmatter block (R3-1445)', () => {
+  const rejected = (line: number | null) => ({ frontmatterRejected: { kind: 'yaml', message: 'Nested <b>mappings</b>', line } });
+  const shown = (c: HTMLElement) => [...c.querySelectorAll('.grove-decl-error')].map((n) => [
+    n.getAttribute('role'),
+    n.querySelector('strong')?.textContent,
+    n.querySelector('li')?.textContent,
+  ]);
+
+  it('in the home entry is shown on another page, as text, until the file is fixed', async () => {
+    const { container, root } = mount();
+    await render(root, gate('all'), { ...meta(), [HOME]: rejected(4) });
+    expect(shown(container)).toEqual([
+      ['status', 'Code on this wiki is turned off.', '/home.mdx, line 4: Nested <b>mappings</b>'],
+    ]);
+    expect(container.textContent).toContain('The body text.');
+    const shell = container.querySelector('.grove-root');
+    await render(root, gate('all'), meta());
+    expect(shown(container)).toEqual([]);
+    expect(container.querySelector('.grove-root')).toBe(shell); // no reload
+    await act(async () => root.unmount());
+  });
+
+  it('in the current entry is shown for that page, without a line the parser did not give', async () => {
+    const { container, root } = mount();
+    await render(root, gate('all'), { ...meta(), [ENTRY]: rejected(null) });
+    expect(shown(container)).toEqual([
+      ['status', 'Code on this page is turned off.', '/wiki/a.mdx: Nested <b>mappings</b>'],
+    ]);
+    await act(async () => root.unmount());
+  });
+
+  it('in some other entry is not shown here', async () => {
+    const { container, root } = mount();
+    await render(root, gate('all'), { ...meta(), [SHEET]: rejected(2) });
+    expect(shown(container)).toEqual([]);
+    await act(async () => root.unmount());
+  });
+
+  it('a declared `render: safe` shows nothing', async () => {
+    const { container, root } = mount();
+    await render(root, gate('all'), meta({ render: 'safe' }));
+    expect(shown(container)).toEqual([]);
+    await act(async () => root.unmount());
   });
 });
