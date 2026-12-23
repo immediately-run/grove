@@ -38,3 +38,47 @@ export function resolveSafeRender(
     Boolean(entryMeta?.[FRONTMATTER_REJECTED_KEY])
   );
 }
+
+/** One reason code is turned off that the author did not ask for: a frontmatter block that
+ *  could not be read. */
+export interface FrontmatterNotice {
+  /** What the block governs: the whole wiki (the home entry's) or one page. */
+  scope: 'wiki' | 'page';
+  /** The metadata key of the broken file, which need not be the page on screen. */
+  key: string;
+  /** 1-based line in that file; null when the parser gave none. */
+  line: number | null;
+  message: string;
+}
+
+/** The rejected blocks that make the current page render safely, the home entry's first
+ *  (R3-1445). A valid `render: safe` is the author's choice and yields nothing. The row's
+ *  value is untyped, so a marker of another shape still yields a notice, with a generic
+ *  message: the page is in safe mode either way, and silence is the defect. */
+export function frontmatterNotices({
+  homeKey,
+  homeMeta,
+  entryKey,
+  entryMeta,
+}: {
+  homeKey: string;
+  homeMeta: Record<string, unknown> | null | undefined;
+  entryKey: string;
+  entryMeta: Record<string, unknown> | null | undefined;
+}): FrontmatterNotice[] {
+  const notices: FrontmatterNotice[] = [];
+  const add = (scope: FrontmatterNotice['scope'], key: string, meta: Record<string, unknown> | null | undefined) => {
+    const rejected = meta?.[FRONTMATTER_REJECTED_KEY];
+    if (!rejected) return;
+    const { line, message } = rejected as { line?: unknown; message?: unknown };
+    notices.push({
+      scope,
+      key,
+      line: typeof line === 'number' ? line : null,
+      message: typeof message === 'string' && message ? message : 'The frontmatter could not be read.',
+    });
+  };
+  add('wiki', homeKey, homeMeta);
+  if (entryKey !== homeKey) add('page', entryKey, entryMeta);
+  return notices;
+}
