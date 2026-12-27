@@ -18,7 +18,8 @@ const deps = {
 };
 
 /** An absolute link out of the entry: a platform route through the host, an `https:` link
- *  through the host's confirmation, anything else as authored. See `lib/outwardLink.ts`. */
+ *  through the host's confirmation, a web address the host won't open as text with
+ *  its address, anything else as authored. See `lib/outwardLink.ts`. */
 export default function OutwardLink({ href, children, className = 'mdlink', ...rest }: Props) {
   const { outerHref } = use(TinkerableContext);
   const route = outwardRoute(href, outerHref);
@@ -27,6 +28,13 @@ export default function OutwardLink({ href, children, className = 'mdlink', ...r
       <PlatformLink path={route.path} className={className} {...rest}>
         {children}
       </PlatformLink>
+    );
+  }
+  if (route.kind === 'text') {
+    return (
+      <span className={className} {...rest}>
+        {children === href ? href : <>{children} ({href})</>}
+      </span>
     );
   }
   const web = /^https?:/i.test(href);
