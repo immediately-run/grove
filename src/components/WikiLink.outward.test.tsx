@@ -165,9 +165,10 @@ describe('a web address the host will not open is text with its address (IR-385)
 });
 
 describe('what stays as authored', () => {
-  it('mailto: is a plain anchor, no target, no host call', async () => {
-    const a = await render(host(<WikiLink href="mailto:someone@example.com">mail</WikiLink>));
-    expect(a.getAttribute('target')).toBeNull();
+  it.each(['mailto:someone@example.com', 'tel:+15550100'])('%s is the browser\'s, and never navigates the frame', async (href) => {
+    const a = await render(host(<WikiLink href={href}>contact</WikiLink>));
+    expect(a.getAttribute('href')).toBe(href);
+    expect(a.getAttribute('target')).toBe('_blank');
     const { prevented } = await click(a);
     expect(prevented).toBe(false);
     expect(openExternal).not.toHaveBeenCalled();

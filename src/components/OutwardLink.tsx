@@ -19,7 +19,7 @@ const deps = {
 
 /** An absolute link out of the entry: a platform route through the host, an `https:` link
  *  through the host's confirmation, a web address the host won't open as text with
- *  its address, anything else as authored. See `lib/outwardLink.ts`. */
+ *  its address, anything else is the browser's. See `lib/outwardLink.ts`. */
 export default function OutwardLink({ href, children, className = 'mdlink', ...rest }: Props) {
   const { outerHref } = use(TinkerableContext);
   const route = outwardRoute(href, outerHref);
@@ -37,12 +37,14 @@ export default function OutwardLink({ href, children, className = 'mdlink', ...r
       </span>
     );
   }
-  const web = /^https?:/i.test(href);
+  // `mailto:` and `tel:` too: without a target, the click replaces the whole wiki with the
+  // browser's error page, because the host lets this frame go to no other address.
   return (
     <a
       className={className}
       href={href}
-      {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}
+      target="_blank"
+      rel="noreferrer"
       onClick={route.kind === 'external' ? openExternalOnClick(href, deps) : undefined}
       {...rest}
     >

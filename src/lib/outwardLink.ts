@@ -30,7 +30,7 @@ export type OutwardRoute =
   | { kind: 'external' }
   /** A web address the host won't open: the words, with the address beside them. */
   | { kind: 'text' }
-  /** Anything else (`mailto:`, no host to ask): the anchor as authored. */
+  /** Anything else (`mailto:`, no host to ask): an anchor that the browser carries out. */
   | { kind: 'plain' };
 
 /** Decide how an absolute href leaves the wiki, given the host's outer URL. */
