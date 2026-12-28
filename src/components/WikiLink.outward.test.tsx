@@ -139,10 +139,43 @@ describe('an external https link is opened by the host, after its confirmation',
   );
 });
 
+describe('a web address the host will not open is text with its address (IR-385)', () => {
+  async function text(node: ReactNode): Promise<HTMLElement> {
+    const container = document.createElement('div');
+    await act(async () => {
+      createRoot(container).render(node);
+    });
+    expect(container.querySelector('a')).toBeNull();
+    return container;
+  }
+
+  it.each(['http://example.com/page', 'https://user:secret@example.com/'])('%s', async (href) => {
+    expect((await text(host(<WikiLink href={href}>the page</WikiLink>))).textContent).toBe(`the page (${href})`);
+  });
+
+  it('an address that is its own label is shown once', async () => {
+    const href = 'http://example.com/page';
+    expect((await text(host(<WikiLink href={href}>{href}</WikiLink>))).textContent).toBe(href);
+  });
+
+  it('off-host it stays a link', async () => {
+    const a = await render(host(<WikiLink href="http://example.com/page">the page</WikiLink>, ''));
+    expect(a.getAttribute('target')).toBe('_blank');
+  });
+});
+
 describe('what stays as authored', () => {
-  it('mailto: is a plain anchor, no target, no host call', async () => {
-    const a = await render(host(<WikiLink href="mailto:someone@example.com">mail</WikiLink>));
+  it('#section stays on the page', async () => {
+    const a = await render(host(<WikiLink href="#section">below</WikiLink>));
+    expect(a.getAttribute('href')).toBe('#section');
     expect(a.getAttribute('target')).toBeNull();
+    expect((await click(a)).prevented).toBe(false);
+  });
+
+  it.each(['mailto:someone@example.com', 'tel:+15550100'])('%s is the browser\'s, and never navigates the frame', async (href) => {
+    const a = await render(host(<WikiLink href={href}>contact</WikiLink>));
+    expect(a.getAttribute('href')).toBe(href);
+    expect(a.getAttribute('target')).toBe('_blank');
     const { prevented } = await click(a);
     expect(prevented).toBe(false);
     expect(openExternal).not.toHaveBeenCalled();

@@ -18,7 +18,8 @@ const deps = {
 };
 
 /** An absolute link out of the entry: a platform route through the host, an `https:` link
- *  through the host's confirmation, anything else as authored. See `lib/outwardLink.ts`. */
+ *  opened by the host, a web address the host won't open as text with
+ *  its address, anything else is the browser's. See `lib/outwardLink.ts`. */
 export default function OutwardLink({ href, children, className = 'mdlink', ...rest }: Props) {
   const { outerHref } = use(TinkerableContext);
   const route = outwardRoute(href, outerHref);
@@ -29,12 +30,20 @@ export default function OutwardLink({ href, children, className = 'mdlink', ...r
       </PlatformLink>
     );
   }
-  const web = /^https?:/i.test(href);
+  if (route.kind === 'text') {
+    return (
+      <span className={className} {...rest}>
+        {children === href ? href : <>{children} ({href})</>}
+      </span>
+    );
+  }
+  // Only a `#section` may navigate this frame. A `mailto:` or `tel:` that does replaces the
+  // whole wiki with the browser's error page.
   return (
     <a
       className={className}
       href={href}
-      {...(web ? { target: '_blank', rel: 'noreferrer' } : {})}
+      {...(href.startsWith('#') ? {} : { target: '_blank', rel: 'noreferrer' })}
       onClick={route.kind === 'external' ? openExternalOnClick(href, deps) : undefined}
       {...rest}
     >

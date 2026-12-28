@@ -9,12 +9,15 @@
 //
 //  - a link to the host's own origin is a PLATFORM route — `PlatformLink` asks the host to
 //    navigate there, in this tab;
-//  - any other `https:` link goes through `openExternal`, which the host validates, shows
-//    the destination for, and opens as an ordinary tab once the reader confirms.
+//  - any other `https:` link goes through `openExternal`: the host validates it and opens an
+//    ordinary tab. It asks the reader first only for an unusual address or a restricted app.
 //
-// A modified click (cmd/ctrl/shift/middle) is left to the browser either way: those tabs
-// stay sandboxed, which is the platform's choice, and copy-link still gets the authored
-// href. Off-host (`vite dev`, no `outerHref`) there is nobody to ask, so the plain anchor
+//  - a web address the host won't open (`http:`, or one with a name and password in it) is
+//    shown as text with the address, for the reader to copy. A frame that may not open
+//    windows would do nothing with it as a link (IR-385).
+//
+// A modified click (cmd/ctrl/shift/middle) is left to the browser either way: what comes of
+// it is the platform's choice, and copy-link still gets the authored href. Off-host (`vite dev`, no `outerHref`) there is nobody to ask, so the plain anchor
 // stays.
 
 import type { MouseEvent } from 'react';
@@ -25,7 +28,9 @@ export type OutwardRoute =
   | { kind: 'platform'; path: string }
   /** Another `https:` origin: ask the host to open it. */
   | { kind: 'external' }
-  /** Anything else (`mailto:`, `http:`, no host to ask): the anchor as authored. */
+  /** A web address the host won't open: the words, with the address beside them. */
+  | { kind: 'text' }
+  /** Anything else (`mailto:`, no host to ask): an anchor that the browser carries out. */
   | { kind: 'plain' };
 
 /** Decide how an absolute href leaves the wiki, given the host's outer URL. */
@@ -39,10 +44,11 @@ export function outwardRoute(href: string, outerHref: string | null | undefined)
   } catch {
     return { kind: 'plain' };
   }
-  if (target.username || target.password) return { kind: 'plain' };
+  const web = target.protocol === 'https:' || target.protocol === 'http:';
+  if (target.username || target.password) return { kind: web ? 'text' : 'plain' };
   if (target.origin === host.origin) return { kind: 'platform', path: `${target.pathname}${target.search}${target.hash}` };
   if (target.protocol === 'https:') return { kind: 'external' };
-  return { kind: 'plain' };
+  return { kind: web ? 'text' : 'plain' };
 }
 
 export interface OpenExternalDeps {
