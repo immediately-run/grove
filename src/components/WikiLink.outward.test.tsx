@@ -165,6 +165,13 @@ describe('a web address the host will not open is text with its address (IR-385)
 });
 
 describe('what stays as authored', () => {
+  it('#section stays on the page', async () => {
+    const a = await render(host(<WikiLink href="#section">below</WikiLink>));
+    expect(a.getAttribute('href')).toBe('#section');
+    expect(a.getAttribute('target')).toBeNull();
+    expect((await click(a)).prevented).toBe(false);
+  });
+
   it.each(['mailto:someone@example.com', 'tel:+15550100'])('%s is the browser\'s, and never navigates the frame', async (href) => {
     const a = await render(host(<WikiLink href={href}>contact</WikiLink>));
     expect(a.getAttribute('href')).toBe(href);

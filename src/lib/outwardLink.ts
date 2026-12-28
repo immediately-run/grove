@@ -9,8 +9,8 @@
 //
 //  - a link to the host's own origin is a PLATFORM route — `PlatformLink` asks the host to
 //    navigate there, in this tab;
-//  - any other `https:` link goes through `openExternal`, which the host validates, shows
-//    the destination for, and opens as an ordinary tab once the reader confirms.
+//  - any other `https:` link goes through `openExternal`: the host validates it and opens an
+//    ordinary tab. It asks the reader first only for an unusual address or a restricted app.
 //
 //  - a web address the host won't open (`http:`, or one with a name and password in it) is
 //    shown as text with the address, for the reader to copy. A frame that may not open
