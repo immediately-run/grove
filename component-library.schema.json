@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://immediately.run/component-library.schema.json",
+  "title": "immediately.run component description file",
+  "description": "`component-library.json` at the root of a component library: what the library offers to a wiki, without running it (COMPONENT_LIBRARIES_SPEC §3). A viewer registers what is listed here, and a checker reads it instead of the code. `components` has the shape of `viewer-manifest.schema.json`, without `tier` and `overridable`.",
+  "type": "object",
+  "required": ["schemaVersion", "name", "main", "components"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "schemaVersion": { "const": 1 },
+    "name": { "type": "string", "minLength": 1, "description": "The name of the library, for messages." },
+    "main": {
+      "type": "string",
+      "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\u0000-\\u001f]*[^\\\\/.\\u0000-\\u001f]$",
+      "description": "The module that exports every listed component, as a path from the root of the library."
+    },
+    "components": {
+      "type": "object",
+      "description": "Component name → what it takes. An export of `main` that isn't listed is ignored.",
+      "propertyNames": { "pattern": "^[A-Z][A-Za-z0-9_]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "props": {
+            "type": "object",
+            "description": "Property name → its type: `string`, `number`, `boolean`, `node`, quoted choices (`'a'|'b'`) or `page-id`. A trailing `?` makes it optional. In safe mode every attribute arrives as text, so `number` means text that reads as a number.",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^(string|number|boolean|node|page-id|'[^']+'(\\|'[^']+')*)\\??$"
+            }
+          },
+          "summary": { "type": "string" }
+        }
+      }
+    }
+  }
+}
