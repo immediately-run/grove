@@ -3281,6 +3281,11 @@ tr[data-kind="dir"] a.gdir__link::after {
     overflow: visible;
     background: #fff;
   }
+  /* The sandbox paints `html` in the host theme's canvas colour with an inline style, which
+     would show wherever `body` ends. */
+  html {
+    background: #fff !important;
+  }
   .grove-root[data-theme] {
     --bg: #fff !important;
     --panel: #fff !important;

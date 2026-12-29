@@ -21,6 +21,10 @@ describe('the print block', () => {
     expect(classes).toContain('grove-entry-actions');
   });
 
+  it('beats the inline background that the sandbox sets on html', () => {
+    expect(printBlock).toMatch(/\bhtml \{\s*background: #fff !important;/);
+  });
+
   it.each(classes)('names .%s, which the engine still knows', (name) => {
     expect(rendered).toMatch(new RegExp(`(?<![\\w-])${name}(?![\\w-])`));
   });
