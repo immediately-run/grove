@@ -84,6 +84,7 @@
     "src",
     "viewer.manifest.json",
     "viewer-manifest.schema.json",
+    "component-library.schema.json",
     "README.md",
     "docs/ENGINE_BOUNDARY.md",
     "llms.txt"

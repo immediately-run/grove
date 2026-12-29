@@ -79,6 +79,11 @@ with a node/edge vocabulary validates through the same schema. Only the entries 
 per-viewer — which is also how corpus furniture (§3) becomes checkable, as `tier: "corpus"`
 entries declared by the corpus rather than by this repo.
 
+A **component library** describes itself in the same shape, in a `component-library.json` at its
+root (`component-library.schema.json`). It has no `tier` and no `overridable`, which are for
+viewers, and its property types come from a fixed list. `src/lib/componentDescription.ts` reads
+the components of both files and returns every fault in them as data. Grove doesn't load libraries yet.
+
 ## 2. What is engine
 
 Anything that renders *any* corpus, and holds no opinion about what the corpus is about:
