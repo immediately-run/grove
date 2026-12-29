@@ -12,7 +12,7 @@
     "name": { "type": "string", "minLength": 1, "description": "The name of the library, for messages." },
     "main": {
       "type": "string",
-      "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\\\\\u0000-\\u001f]*[^\\\\/.\\u0000-\\u001f]$",
+      "pattern": "^(?!/)(?!(?:[\\s\\S]*/)?\\.\\.(?:/|$))[^\\\\\\u0000-\\u001f]*[^\\\\/.\\u0000-\\u001f]$",
       "description": "The module that exports every listed component, as a path from the root of the library."
     },
     "components": {
@@ -23,6 +23,10 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "sanitizing": {
+            "type": "boolean",
+            "description": "Whether this component is a sanitizing wrapper on the interpreter path. An override of a sanitizing component inherits the obligation — that is why the flag is on the contract and not in a comment."
+          },
           "props": {
             "type": "object",
             "description": "Property name → its type: `string`, `number`, `boolean`, `node`, quoted choices (`'a'|'b'`) or `page-id`. A trailing `?` makes it optional. In safe mode every attribute arrives as text, so `number` means text that reads as a number.",

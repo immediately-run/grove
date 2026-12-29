@@ -35,6 +35,21 @@ describe('a component library', () => {
     expect(readLibrary(EXAMPLE)).toEqual({ description: { name, main, components }, errors: [] });
   });
 
+  it.each([true, false])('preserves sanitizing: %s in both formats', (sanitizing) => {
+    const shared = { props: { id: 'page-id' }, sanitizing };
+    const file = component(shared);
+    const viewer = {
+      schemaVersion: 1,
+      viewer: { name: EXAMPLE.name },
+      components: { X: { ...shared, tier: 'engine', overridable: false } },
+    };
+    const result = readComponentDescription(JSON.stringify(viewer), 'viewer');
+    expect(passes('viewer-manifest.schema.json', viewer)).toBe(true);
+    expect(result.errors).toEqual([]);
+    expect(result.description?.components.X).toEqual(shared);
+    expect(readLibrary(file).description?.components.X).toEqual(shared);
+  });
+
   it.each([
     ...['string', 'number', 'boolean', 'node', 'page-id', "'a'", "'a'|'b'", "'a b'|'c|d'"].flatMap((type) => [
       type,
@@ -66,6 +81,7 @@ describe('a component library', () => {
     ['a component that is no object', component('src/X.tsx'), 'components.X: not an object'],
     ['props that are a list', component({ props: ['id'] }), 'components.X.props: not an object'],
     ['a summary that is no text', component({ summary: 1 }), 'components.X.summary: not text'],
+    ['a sanitizing flag that is not boolean', component({ sanitizing: 'false' }), 'components.X.sanitizing: not a boolean'],
     ["a viewer's field", component({ tier: 'engine' }), 'components.X.tier: not a known field'],
     ['an unknown field', { ...EXAMPLE, version: '1' }, 'version: not a known field'],
     ['a $schema that is no text', { ...EXAMPLE, $schema: 1 }, '$schema: not text'],
@@ -90,14 +106,31 @@ describe('a component library', () => {
         'main: not the path of a file in the library',
       ],
     ),
+    ...['\u2028', '\u2029'].map((separator): [string, unknown, string] => [
+      `a parent segment after U+${separator.charCodeAt(0).toString(16)}`,
+      { ...EXAMPLE, main: `src${separator}/../index.ts` },
+      'main: not the path of a file in the library',
+    ]),
   ])("can't be used with %s", (_, file, error) => {
     expect(readLibrary(file)).toEqual({ description: null, errors: [error] });
   });
 
   it('takes a main that starts with a dot, or has two in a name', () => {
-    for (const main of ['./src/index.ts', 'src/a..b.ts']) {
+    for (const main of ['./src/index.ts', 'src/a..b.ts', 'src\u2028/index.ts', 'src\u2029/index.ts']) {
       expect(readLibrary({ ...EXAMPLE, main }).description?.main).toBe(main);
     }
+  });
+
+  it.each(['file', 'component'])('reports many unknown fields at the %s level without throwing', (level) => {
+    const count = 160_000;
+    const fields = Object.fromEntries(Array.from({ length: count }, (_, i) => [`extra${i}`, true]));
+    const file = level === 'file' ? { ...EXAMPLE, ...fields } : component(fields);
+    const { description, errors } = readComponentDescription(JSON.stringify(file), 'library');
+    const at = level === 'file' ? '' : 'components.X.';
+    expect(errors).toHaveLength(count);
+    expect(errors[0]).toBe(`${at}extra0: not a known field`);
+    expect(errors[count - 1]).toBe(`${at}extra${count - 1}: not a known field`);
+    expect(description?.components).toEqual({ PageLink });
   });
 
   it('reports a file that is not JSON', () => {
@@ -121,6 +154,7 @@ describe("a viewer's own file", () => {
     expect(Object.keys(description!.components)).toEqual(Object.keys(manifest.components));
     expect(description?.components.a).toEqual({
       summary: manifest.components.a.summary,
+      sanitizing: false,
       props: { href: 'string?', children: 'node?' },
     });
   });
@@ -129,7 +163,25 @@ describe("a viewer's own file", () => {
     expect(readComponentDescription(text, 'library').description).toBeNull();
     expect(readComponentDescription(JSON.stringify(EXAMPLE), 'viewer')).toEqual({
       description: null,
-      errors: ['viewer.name: missing'],
+      errors: [
+        'viewer.name: missing',
+        'components.PageLink.tier: must be one of engine, chrome, corpus',
+        'components.PageLink.overridable: not a boolean',
+      ],
     });
+  });
+
+  it.each([
+    [{ summary: 'A widget' }, ['tier: must be one of engine, chrome, corpus', 'overridable: not a boolean']],
+    [{ tier: 'widget', overridable: 'false' }, ['tier: must be one of engine, chrome, corpus', 'overridable: not a boolean']],
+    [{ tier: 'engine', overridable: false, sanitizing: 1 }, ['sanitizing: not a boolean']],
+    [{ tier: 'engine', overridable: false, extra: true }, ['extra: not a known field']],
+  ] as const)('reports malformed component metadata %j and keeps valid entries', (Widget, diagnostics) => {
+    const a = { tier: 'engine', overridable: false, props: { href: 'string?' } };
+    const viewer = { schemaVersion: 1, viewer: { name: '@example/viewer' }, components: { Widget, a } };
+    expect(passes('viewer-manifest.schema.json', viewer)).toBe(false);
+    const { description, errors } = readComponentDescription(JSON.stringify(viewer), 'viewer');
+    expect(errors).toEqual(diagnostics.map((diagnostic) => `components.Widget.${diagnostic}`));
+    expect(description?.components).toEqual({ a: { props: a.props } });
   });
 });

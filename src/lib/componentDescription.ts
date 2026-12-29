@@ -5,10 +5,12 @@
 // is trusted: every fault comes back as data, and one bad component doesn't cost the others.
 
 import librarySchema from '../../component-library.schema.json';
+import viewerSchema from '../../viewer-manifest.schema.json';
 
 /** One listed component. The types of its props are described in `component-library.schema.json`. */
 export interface DescribedComponent {
   summary?: string;
+  sanitizing?: boolean;
   props: Record<string, string>;
 }
 
@@ -36,35 +38,54 @@ const isObject = (value: unknown): value is Fields =>
 // The patterns are the schema's own, so the two can't disagree.
 const { main: mainSchema, components: componentsSchema } = librarySchema.properties;
 const componentSchema = componentsSchema.additionalProperties;
+const viewerComponentFields = viewerSchema.properties.components.additionalProperties.properties;
+const viewerTiers = viewerComponentFields.tier.enum;
 const MAIN = new RegExp(mainSchema.pattern, 'u');
 const COMPONENT_NAME = new RegExp(componentsSchema.propertyNames.pattern, 'u');
 const PROP_TYPE = new RegExp(componentSchema.properties.props.additionalProperties.pattern, 'u');
 
-const unknownFields = (value: Fields, known: object, at: string): string[] =>
-  Object.keys(value)
-    .filter((key) => !Object.hasOwn(known, key))
-    .map((key) => `${at}${key}: not a known field`);
+function reportUnknownFields(value: Fields, known: object, at: string, errors: string[]): void {
+  for (const key of Object.keys(value)) {
+    if (!Object.hasOwn(known, key)) errors.push(`${at}${key}: not a known field`);
+  }
+}
 
 /** A viewer may describe an element such as `a`, has fields of its own, and its types are free text. */
 function readComponent(name: string, value: unknown, inLibrary: boolean): DescribedComponent | string[] {
   const at = `components.${name}`;
   if (inLibrary && !COMPONENT_NAME.test(name)) return [`${at}: not a capitalized component name`];
   if (!isObject(value)) return [`${at}: not an object`];
-  const errors = inLibrary ? unknownFields(value, componentSchema.properties, `${at}.`) : [];
-  const { summary, props = {} } = value;
+  const errors: string[] = [];
+  reportUnknownFields(value, inLibrary ? componentSchema.properties : viewerComponentFields, `${at}.`, errors);
+  const { summary, sanitizing, props = {} } = value;
+  if (!inLibrary) {
+    const { tier, overridable } = value;
+    if (typeof tier !== 'string' || !viewerTiers.includes(tier)) {
+      errors.push(`${at}.tier: must be one of ${viewerTiers.join(', ')}`);
+    }
+    if (typeof overridable !== 'boolean') errors.push(`${at}.overridable: not a boolean`);
+  }
   if (summary !== undefined && typeof summary !== 'string') errors.push(`${at}.summary: not text`);
-  if (!isObject(props)) return [...errors, `${at}.props: not an object`];
+  if (sanitizing !== undefined && typeof sanitizing !== 'boolean') errors.push(`${at}.sanitizing: not a boolean`);
+  if (!isObject(props)) {
+    errors.push(`${at}.props: not an object`);
+    return errors;
+  }
   for (const [prop, type] of Object.entries(props)) {
     if (typeof type !== 'string') errors.push(`${at}.props.${prop}: not text`);
     else if (inLibrary && !PROP_TYPE.test(type)) errors.push(`${at}.props.${prop}: unknown type ${type}`);
   }
   if (errors.length) return errors;
-  return { ...(summary !== undefined && { summary: summary as string }), props: props as Record<string, string> };
+  return {
+    ...(typeof summary === 'string' && { summary }),
+    ...(typeof sanitizing === 'boolean' && { sanitizing }),
+    props: props as Record<string, string>,
+  };
 }
 
 /**
  * Read the text of a `component-library.json` (`library`) or a `viewer.manifest.json` (`viewer`).
- * The caller says which one it is, because a viewer's file is held to looser rules. Never throws.
+ * The caller says which format to use. Reads component contracts, not viewer-only catalogues. Never throws.
  */
 export function readComponentDescription(text: string, kind: 'library' | 'viewer'): DescriptionResult {
   const inLibrary = kind === 'library';
@@ -90,13 +111,14 @@ export function readComponentDescription(text: string, kind: 'library' | 'viewer
 
   if (inLibrary) {
     if (file.$schema !== undefined && typeof file.$schema !== 'string') errors.push('$schema: not text');
-    errors.push(...unknownFields(file, librarySchema.properties, ''));
+    reportUnknownFields(file, librarySchema.properties, '', errors);
   }
   const good: [string, DescribedComponent][] = [];
   for (const [component, value] of Object.entries(isObject(components) ? components : {})) {
     const read = readComponent(component, value, inLibrary);
-    if (Array.isArray(read)) errors.push(...read);
-    else good.push([component, read]);
+    if (Array.isArray(read)) {
+      for (const error of read) errors.push(error);
+    } else good.push([component, read]);
   }
   if (!usable) return { description: null, errors };
   return {
