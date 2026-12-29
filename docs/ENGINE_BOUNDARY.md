@@ -82,7 +82,7 @@ entries declared by the corpus rather than by this repo.
 A **component library** describes itself in the same shape, in a `component-library.json` at its
 root (`component-library.schema.json`). It has no `tier` and no `overridable`, which are for
 viewers, and its property types come from a fixed list. `src/lib/componentDescription.ts` reads
-both files and returns every fault as data. Grove doesn't load libraries yet.
+the components of both files and returns every fault in them as data. Grove doesn't load libraries yet.
 
 ## 2. What is engine
 

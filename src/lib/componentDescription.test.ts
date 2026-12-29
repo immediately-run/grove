@@ -68,6 +68,17 @@ describe('a component library', () => {
     },
   );
 
+  // Without a limit, a few million choices are more than a regular expression can take, and it throws.
+  it('takes a property type of up to 10,000 characters, and reports a longer one', () => {
+    const choices = (characters: number) => `'${'a'.repeat(characters - 2)}'`;
+    expect(readLibrary(prop(choices(10_000))).errors).toEqual([]);
+    for (const type of [choices(10_001), Array(2_600_000).fill("'a'").join('|')]) {
+      const { description, errors } = readLibrary(prop(type));
+      expect(errors).toEqual([`components.X.props.p: unknown type ${type}`]);
+      expect(description?.components).toEqual({ PageLink });
+    }
+  });
+
   it.each(['pageLink', 'a', '__proto__', 'constructor', 'Page-Link', 'Page.Link', ''])(
     'reports the component name %j, and keeps the other components',
     (name) => {

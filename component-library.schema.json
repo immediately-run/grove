@@ -29,10 +29,10 @@
           },
           "props": {
             "type": "object",
-            "description": "Property name → its type: `string`, `number`, `boolean`, `node`, quoted choices (`'a'|'b'`) or `page-id`. A trailing `?` makes it optional. In safe mode every attribute arrives as text, so `number` means text that reads as a number.",
+            "description": "Property name → its type: `string`, `number`, `boolean`, `node`, quoted choices (`'a'|'b'`) or `page-id`. A trailing `?` makes it optional. At most 10,000 characters. In safe mode every attribute arrives as text, so `number` means text that reads as a number.",
             "additionalProperties": {
               "type": "string",
-              "pattern": "^(string|number|boolean|node|page-id|'[^']+'(\\|'[^']+')*)\\??$"
+              "pattern": "^(?![\\s\\S]{10001})(string|number|boolean|node|page-id|'[^']+'(\\|'[^']+')*)\\??$"
             }
           },
           "summary": { "type": "string" }
