@@ -1,11 +1,12 @@
 // R3-277b link drill: a page with relative / corpus-absolute / $fs: (both spellings)
 // / broken links, rendered under FORK and DISPATCH — every link must route to the
 // same page (or render broken for the broken one) in both modes.
-import { execSync } from 'node:child_process';
-const PUPPETEER = '/home/peter/git/immediately-run/docs/node_modules/puppeteer-core/lib/puppeteer/puppeteer-core.js';
-const { default: puppeteer } = await import(PUPPETEER);
-const B = JSON.parse(execSync('cat /tmp/opencode/devB-277b.json').toString().trim().split('\n')[0]);
-const C = JSON.parse(execSync('cat /tmp/opencode/devC-corpusL.json').toString().trim().split('\n')[0]);
+// Install this drill's dependencies separately: npm ci --prefix docs/drills
+import { readFileSync } from 'node:fs';
+import puppeteer from 'puppeteer-core';
+const input = path => JSON.parse(readFileSync(path, 'utf8').trim().split('\n')[0]);
+const B = input(process.argv[2] ?? '/tmp/opencode/devB-277b.json');
+const C = input(process.argv[3] ?? '/tmp/opencode/devC-corpusL.json');
 const present = (u) => u.replace('/edit/', '/present/');
 const segs = (u) => new URL(u).pathname.split('/').filter(Boolean);
 const B_SOURCE = `local/${segs(B.url)[2]}/${segs(B.url)[3]}/${segs(B.url)[4]}`;
@@ -55,8 +56,8 @@ const gotoRetry = async (page, url, tries = 4) => {
   }
 };
 const browser = await puppeteer.launch({
-  executablePath: '/usr/bin/google-chrome', headless: 'new', protocolTimeout: 420000,
-  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+  executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome', headless: true, protocolTimeout: 420000,
+  args: ['--disable-dev-shm-usage'],
 });
 const verdict = { errors: [] };
 const run = async (name, fn) => { try { verdict[name] = await fn(); } catch (e) { verdict.errors.push(`${name}: ${String(e).stack || e}`.slice(0, 250)); } };
